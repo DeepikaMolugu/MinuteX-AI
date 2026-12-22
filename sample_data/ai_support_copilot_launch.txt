@@ -1,0 +1,13 @@
+[00:00:12] Vikram Joshi: Good morning team. Today we are reviewing readiness for the AI Support Copilot beta launch.
+[00:00:48] Meera Iyer: Backend API response times look solid, and rate limiting is live on staging.
+[00:01:22] Vikram Joshi: We decided to limit the initial beta cohort to 25 enterprise customers before opening public sign-ups.
+[00:01:58] Arjun Patel: Sounds like we'll probably keep the legacy ticket search bar visible during beta, though we haven't formally confirmed that.
+[00:02:35] Meera Iyer: I will fix the SSO token refresh timeout bug by 2026-12-24. This is urgent and a critical launch blocker.
+[00:03:10] Riya Verma: Riya will draft the customer onboarding guide and record the walkthrough video by Friday.
+[00:03:52] Vikram Joshi: Someone needs to update the privacy policy page to mention AI transcript retention.
+[00:04:28] Arjun Patel: I will run the load test for 500 concurrent chat sessions by next Monday.
+[00:05:05] Meera Iyer: Do we know whether beta customers get access to automated Slack escalation alerts?
+[00:05:38] Vikram Joshi: Not sure yet — let's revisit that in the next meeting once product pricing signs off.
+[00:06:12] Riya Verma: We agreed to freeze UI layout changes starting 2026-12-26 until beta feedback is collected.
+[00:06:45] Arjun Patel: One concern: we disagree on whether to enable automatic ticket closing after 7 days or require manual agent approval first. Still pending approval.
+[00:07:20] Vikram Joshi: I will schedule the go-live readiness call with customer success tomorrow.

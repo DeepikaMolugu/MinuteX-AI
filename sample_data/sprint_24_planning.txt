@@ -1,0 +1,10 @@
+[00:00:10] Elena Rostova: Welcome to Sprint 24 planning. Let's review our database migration and authentication upgrades.
+[00:00:48] Marcus Lee: We agreed to migrate session tokens to short-lived signed JWTs with refresh rotation starting this sprint.
+[00:01:25] Elena Rostova: I will refactor the FastAPI authentication middleware and add unit tests by 2026-12-26.
+[00:02:02] Jordan Brooks: Jordan will design the dark mode color tokens for the analytics dashboard.
+[00:02:40] Marcus Lee: I'll benchmark PostgreSQL connection pooling performance by tomorrow as a high priority task.
+[00:03:15] Elena Rostova: Looks like we might drop the legacy CSV v1 importer in January if nobody uses it.
+[00:03:50] Jordan Brooks: Should we support SSO with SAML 2.0 in Sprint 24 or defer it to Q1?
+[00:04:18] Marcus Lee: Depends on enterprise sales feedback — still open and we haven't decided yet.
+[00:04:55] Elena Rostova: Someone needs to audit our CORS configuration before deploying to staging.
+[00:05:30] Marcus Lee: We decided to keep nightly automated backups enabled on Supabase PostgreSQL with 30-day retention.

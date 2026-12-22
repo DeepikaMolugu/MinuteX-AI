@@ -1,0 +1,14 @@
+[00:00:15] Priya Nair: Good morning everyone. Let's align on the Q4 product launch readiness and lock down our remaining tasks.
+[00:00:42] David Kim: On engineering readiness, core APIs are stable. However, we still have concerns about webhook retry latency under peak traffic.
+[00:01:18] Priya Nair: We decided to freeze new feature development effective immediately and focus strictly on stability and launch blockers.
+[00:01:55] Sarah Chen: Sounds like we'll probably keep the beta waitlist open through January, though we haven't formally voted on that yet.
+[00:02:20] David Kim: I will run the load test benchmark on the webhook queue by 2026-12-24 and share the latency report. This is urgent and a top priority blocker.
+[00:03:05] Maya Patel: Maya will finalize the onboarding email templates and publish the release announcement draft by Friday.
+[00:03:40] Priya Nair: Great. Someone needs to update the pricing FAQ page with the enterprise tier details before launch.
+[00:04:10] Sarah Chen: I will prepare the customer support escalation playbook by next Monday.
+[00:04:45] David Kim: What should our fallback rollback SLA be if regional checkout fails during the first hour?
+[00:05:12] Priya Nair: Good question, we don't have a clear answer yet. Let's revisit that in the next meeting once DevOps shares uptime numbers.
+[00:05:45] Maya Patel: We agreed to launch the public release on 2026-12-29 at 10 AM UTC pending final QA sign-off.
+[00:06:15] Sarah Chen: Alex, can you review the SOC 2 compliance checklist?
+[00:06:40] Priya Nair: I will schedule the final go/no-go checkpoint with leadership tomorrow.
+[00:07:05] David Kim: One last risk: we disagree slightly on whether to auto-migrate legacy workspace settings immediately or offer an opt-in banner first. Still pending approval.
