@@ -4,6 +4,7 @@ import {
   UploadCloud,
   FileText,
   Mic,
+  Video,
   Type,
   Sparkles,
   Loader2,
@@ -35,6 +36,8 @@ export default function AnalyzePage() {
   const [error, setError] = useState(null)
   const [samples, setSamples] = useState([])
   const fileInputRef = useRef(null)
+  const audioInputRef = useRef(null)
+  const videoInputRef = useRef(null)
   const navigate = useNavigate()
   const { notify, systemStatus } = useApp()
 
@@ -47,7 +50,7 @@ export default function AnalyzePage() {
     if (!file) return
     const dot = file.name.lastIndexOf('.')
     const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : ''
-    const allowed = mode === 'audio' ? AUDIO_EXTS : TRANSCRIPT_EXTS
+    const allowed = mode === 'video' ? ['.mp4'] : mode === 'audio' ? AUDIO_EXTS : TRANSCRIPT_EXTS
     if (!allowed.includes(ext)) {
       setError({
         message: `Unsupported file type "${ext || 'unknown'}". Allowed for this tab: ${allowed.join(', ')}`,
@@ -58,6 +61,8 @@ export default function AnalyzePage() {
       setError({ message: `File size exceeds the ${MAX_MB} MB limit.` })
       return
     }
+    if (ext === '.mp4') setTab('video')
+    else if (['.mp3', '.wav', '.m4a'].includes(ext)) setTab('audio')
     setSelectedFile(file)
     if (!title.trim()) {
       setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '))
@@ -140,7 +145,7 @@ export default function AnalyzePage() {
         setProgress(100)
       } else {
         if (!selectedFile) throw new Error('Please select an MP3, WAV, M4A, or MP4 recording.')
-        setStage('Uploading recording & invoking Whisper speech-to-text...')
+        setStage(selectedFile.name.toLowerCase().endsWith('.mp4') ? 'Uploading MP4 video for automatic audio extraction...' : 'Uploading recording & invoking Whisper speech-to-text...')
         const fd = new FormData()
         fd.append('title', title.trim())
         fd.append('meeting_date', meetingDate)
@@ -148,7 +153,7 @@ export default function AnalyzePage() {
         fd.append('file', selectedFile)
         report = await api.uploadForm('/api/meetings/analyze-audio', fd, (pct) => {
           setProgress(Math.min(70, Math.max(15, pct)))
-          if (pct >= 99) setStage('Transcribing audio with Whisper...')
+          if (pct >= 99) setStage(selectedFile.name.toLowerCase().endsWith('.mp4') ? 'Extracting audio with FFmpeg & transcribing with Whisper...' : 'Transcribing audio with Whisper...')
         })
         setProgress(100)
       }
@@ -176,11 +181,12 @@ export default function AnalyzePage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={handleSubmit} className="lg:col-span-2 card p-5 sm:p-6 space-y-5">
           {/* Mode Tabs */}
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-800/80">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-800/80">
             {[
               { id: 'paste', label: 'Paste Text', icon: Type },
-              { id: 'file', label: 'Upload Transcript', icon: FileText },
-              { id: 'audio', label: 'Upload Recording', icon: Mic },
+              { id: 'file', label: 'Transcript', icon: FileText },
+              { id: 'audio', label: 'Upload Audio', icon: Mic },
+              { id: 'video', label: 'Upload Video', icon: Video },
             ].map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -273,7 +279,7 @@ export default function AnalyzePage() {
             </div>
           ) : (
             <div>
-              {tab === 'audio' && !systemStatus?.whisper?.available && (
+              {(tab === 'audio' || tab === 'video') && !systemStatus?.whisper?.available && (
                 <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
@@ -286,12 +292,65 @@ export default function AnalyzePage() {
                 </div>
               )}
 
+              {(tab === 'audio' || tab === 'video') && (
+                <div className="mb-3 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => audioInputRef.current?.click()}
+                    className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition hover:border-blue-400 hover:bg-blue-50/40 dark:bg-slate-900/50 dark:hover:border-blue-500 ${
+                      tab === 'audio'
+                        ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-500/20 dark:border-blue-500'
+                        : 'border-slate-200 bg-slate-50/80 dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                      <Mic className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Upload Audio</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">MP3, WAV, M4A (Max {MAX_MB} MB)</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => videoInputRef.current?.click()}
+                    className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition hover:border-purple-400 hover:bg-purple-50/40 dark:bg-slate-900/50 dark:hover:border-purple-500 ${
+                      tab === 'video'
+                        ? 'border-purple-500 bg-purple-50/50 ring-2 ring-purple-500/20 dark:border-purple-500'
+                        : 'border-slate-200 bg-slate-50/80 dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300">
+                      <Video className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Upload Video</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">MP4 (Max {MAX_MB} MB)</p>
+                    </div>
+                  </button>
+                  <input
+                    ref={audioInputRef}
+                    type="file"
+                    accept=".mp3,.wav,.m4a"
+                    onChange={(e) => validateAndSetFile(e.target.files?.[0], 'audio')}
+                    className="hidden"
+                  />
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept=".mp4"
+                    onChange={(e) => validateAndSetFile(e.target.files?.[0], 'video')}
+                    className="hidden"
+                  />
+                </div>
+              )}
+
               <div
                 onDragOver={(e) => { e.preventDefault(); setDragActive(true) }}
                 onDragLeave={() => setDragActive(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition ${
+                className={`cursor-pointer rounded-2xl border-2 border-dashed ${tab === 'audio' || tab === 'video' ? 'p-7' : 'p-10'} text-center transition ${
                   dragActive
                     ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/30'
                     : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900/40'
@@ -300,7 +359,7 @@ export default function AnalyzePage() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept={tab === 'audio' ? AUDIO_EXTS.join(',') : TRANSCRIPT_EXTS.join(',')}
+                  accept={tab === 'video' ? '.mp4' : tab === 'audio' ? AUDIO_EXTS.join(',') : TRANSCRIPT_EXTS.join(',')}
                   onChange={(e) => validateAndSetFile(e.target.files?.[0], tab)}
                   className="hidden"
                 />
@@ -308,39 +367,53 @@ export default function AnalyzePage() {
                   <UploadCloud className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">
-                  {dragActive ? 'Drop file here' : 'Drag & drop your file here, or click to browse'}
+                  {dragActive ? 'Drop file here' : tab === 'video' ? 'Drag & drop an MP4 video here, or click Upload Video' : tab === 'audio' ? 'Or drag & drop an audio or MP4 video file here' : 'Drag & drop your file here, or click to browse'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {tab === 'audio'
-                    ? `Supports MP3, WAV, M4A, MP4 (Max ${MAX_MB} MB)`
-                    : `Supports TXT, PDF, DOCX (Max ${MAX_MB} MB)`}
+                  {tab === 'video'
+                    ? `Video: MP4 • Audio extracted automatically via FFmpeg (Max ${MAX_MB} MB)`
+                    : tab === 'audio'
+                    ? `Audio: MP3, WAV, M4A • Video: MP4 (Max ${MAX_MB} MB)`
+                    : `Supports TXT, PDF, DOCX, SRT, VTT, MD (Max ${MAX_MB} MB)`}
                 </p>
               </div>
 
               {selectedFile && (
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                        {selectedFile.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {formatBytes(selectedFile.size)}
-                      </p>
+                <>
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {selectedFile.name.toLowerCase().endsWith('.mp4') ? (
+                        <Video className="h-4.5 w-4.5 text-purple-600 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {selectedFile.name}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {formatBytes(selectedFile.size)}
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedFile(null)
+                      }}
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setSelectedFile(null)
-                    }}
-                    className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
+                  {selectedFile.name.toLowerCase().endsWith('.mp4') && (
+                    <div className="mt-2 flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-semibold text-blue-800 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-200">
+                      <Video className="h-4 w-4 shrink-0" />
+                      <span>Video uploaded. Audio will be extracted automatically for transcription.</span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

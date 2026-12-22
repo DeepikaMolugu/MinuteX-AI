@@ -16,6 +16,7 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>',
     file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/>',
     mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+    video: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
     upload: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -290,57 +291,87 @@
         </div>
       </header>
       <section class="hero">
+        <div class="hero-orb o1"></div>
+        <div class="hero-orb o2"></div>
+        <div class="hero-orb o3"></div>
         <div class="container">
-          <span class="badge b-purple" style="padding:5px 12px;font-size:12px">${ic('sparkles', 13)} Evidence-Grounded Meeting Intelligence</span>
+          <span class="badge b-purple" style="padding:7px 15px;font-size:12px;box-shadow:0 8px 24px -10px rgba(124,58,237,0.45)"><span class="live-dot"></span> Evidence-Grounded Meeting Intelligence</span>
           <h1>Turn messy meetings into <span class="grad-text">verified decisions &amp; action items</span></h1>
-          <p>Analyze transcripts and recordings with speaker labels, separate explicit decisions from AI interpretations, never invent missing owners or deadlines, and verify every item directly against the transcript.</p>
-          <div class="row" style="justify-content:center;margin-top:28px">
-            <a href="#/analyze" class="btn btn-primary" style="padding:12px 24px;font-size:15px">Analyze New Meeting ${ic('arrowR', 16)}</a>
-            <button class="btn btn-secondary" id="landing-demo" style="padding:12px 24px;font-size:15px">${ic('play', 15)} Try Live Demo</button>
+          <p>Analyze transcripts, audio, and MP4 video with speaker labels, separate explicit decisions from AI interpretations, never invent missing owners or deadlines, and verify every item directly against the transcript.</p>
+          <div class="row" style="justify-content:center;margin-top:32px;gap:12px">
+            <a href="#/analyze" class="btn btn-primary" style="padding:14px 28px;font-size:15px">Analyze New Meeting ${ic('arrowR', 16)}</a>
+            <button class="btn btn-secondary" id="landing-demo" style="padding:14px 28px;font-size:15px">${ic('play', 15)} Try Live Demo</button>
           </div>
-          <div class="preview-shell">
-            <div class="between" style="border-bottom:1px solid var(--border);padding-bottom:12px">
-              <div class="text-xs bold muted">Q4 Product Launch Readiness Review • Verified Report Preview</div>
-              <span class="badge b-confirmed">100% Reference-Grounded</span>
-            </div>
-            <div class="grid g-3 mt-4">
-              <div class="card p-4" style="background:var(--emerald-bg);border-color:var(--emerald-bd)">
-                <div class="text-xs bold" style="color:var(--emerald-tx)">✓ Explicit Decision</div>
-                <p class="text-sm mt-2">Freeze new feature development effective immediately and focus strictly on stability.</p>
-                <div class="text-xs mt-3" style="color:var(--primary);font-weight:600">[00:01:18] Priya Nair • View in Transcript →</div>
+          <div class="trust-strip">
+            <button type="button" class="format-pill" data-jump-tab="paste" style="cursor:pointer">${ic('edit', 13)} Paste Text</button>
+            <button type="button" class="format-pill" data-jump-tab="file" style="cursor:pointer">${ic('file', 13)} PDF / DOCX / TXT / SRT / VTT</button>
+            <button type="button" class="format-pill" data-jump-tab="audio" style="cursor:pointer">${ic('mic', 13)} MP3 / WAV / M4A</button>
+            <button type="button" class="format-pill" data-jump-tab="video" style="cursor:pointer">${ic('video', 13)} MP4 Video</button>
+          </div>
+          <div class="preview-wrap">
+            <div class="preview-shell">
+              <div class="between" style="border-bottom:1px solid var(--border);padding-bottom:14px">
+                <div class="row" style="gap:4px">
+                  <span class="win-dots"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#34d399"></i></span>
+                  <span class="text-xs bold muted">Q4 Product Launch Readiness Review • Verified Report Preview</span>
+                  <span class="mini-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                </div>
+                <span class="badge b-confirmed">${ic('shield', 11)} 100% Reference-Grounded</span>
               </div>
-              <div class="card p-4" style="background:var(--amber-bg);border-color:var(--amber-bd)">
-                <div class="text-xs bold" style="color:var(--amber-tx)">⚠ Suggested Interpretation</div>
-                <p class="text-sm mt-2">Keep beta waitlist open through January — requires human confirmation before approval.</p>
-                <div class="text-xs mt-3" style="color:var(--amber-tx);font-weight:600">Status: Needs Review • Never auto-confirmed</div>
-              </div>
-              <div class="card p-4" style="background:var(--blue-bg);border-color:var(--blue-bd)">
-                <div class="text-xs bold" style="color:var(--blue-tx)">⏱ Action Item Guardrail</div>
-                <p class="text-sm mt-2">Update the pricing FAQ page with enterprise tier details before launch.</p>
-                <div class="row mt-3"><span class="badge">Owner not specified</span><span class="badge">Deadline not specified</span></div>
+              <div class="grid g-3 mt-4">
+                <div class="card p-4 preview-card" style="background:var(--emerald-bg);border-color:var(--emerald-bd)">
+                  <div class="text-xs bold" style="color:var(--emerald-tx)">✓ Explicit Decision</div>
+                  <p class="text-sm mt-2">Freeze new feature development effective immediately and focus strictly on stability.</p>
+                  <div class="text-xs mt-3" style="color:var(--emerald-tx);font-weight:700">[00:01:18] Priya Nair • View in Transcript →</div>
+                </div>
+                <div class="card p-4 preview-card" style="background:var(--amber-bg);border-color:var(--amber-bd)">
+                  <div class="text-xs bold" style="color:var(--amber-tx)">⚠ Suggested Interpretation</div>
+                  <p class="text-sm mt-2">Keep beta waitlist open through January — requires human confirmation before approval.</p>
+                  <div class="text-xs mt-3" style="color:var(--amber-tx);font-weight:700">Status: Needs Review • Never auto-confirmed</div>
+                </div>
+                <div class="card p-4 preview-card" style="background:var(--blue-bg);border-color:var(--blue-bd)">
+                  <div class="text-xs bold" style="color:var(--blue-tx)">⏱ Action Item Guardrail</div>
+                  <p class="text-sm mt-2">Update the pricing FAQ page with enterprise tier details before launch.</p>
+                  <div class="row mt-3" style="gap:6px"><span class="badge">Owner not specified</span><span class="badge">Deadline not specified</span></div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
-      <section class="container" style="padding:36px 22px 60px">
+      <section class="container" style="padding:40px 24px 64px">
+        <div style="text-align:center;max-width:620px;margin:0 auto 30px">
+          <span class="badge b-info" style="margin-bottom:10px">Built for Zero Hallucinations</span>
+          <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.03em">Everything teams need after a call</h2>
+        </div>
         <div class="grid g-3">
           ${[
-            ['mic', 'Audio & Transcript Input', 'Upload TXT, PDF, DOCX transcripts or MP3/WAV/M4A/MP4 recordings via Whisper with speaker labels & timestamps.'],
-            ['shield', 'Zero-Fabrication Guardrails', 'Rule-based validator prevents invented owners, fake deadlines, or ungrounded decisions on every run.'],
-            ['link', 'Clickable Transcript Evidence', 'Jump from any decision or action item straight to the exact highlighted transcript segment.'],
-            ['edit', 'Human Review & Editing', 'Confirm, edit, reject, add missed tasks manually, and regenerate a clean executive report.'],
-            ['chart', 'Precision & Recall Evaluation', 'Benchmark extraction accuracy against manually annotated ground truth with P/R/F1 scores.'],
-            ['down', 'PDF & CSV Exports', 'Download styled PDF meeting reports and export filtered action items to CSV in one click.'],
-          ].map(([ico, t, d]) => `
-            <div class="card lift p-5">
-              <div class="kpi-icon" style="background:var(--grad-soft);color:var(--primary);margin-bottom:12px">${ic(ico, 20)}</div>
-              <h3 style="font-size:15px;font-weight:800">${t}</h3>
-              <p class="text-xs muted mt-2" style="line-height:1.6">${d}</p>
+            ['mic', 'var(--blue-bg);color:var(--blue-tx)', 'Audio, Video & Transcripts', 'Upload TXT, PDF, DOCX, SRT, VTT transcripts or MP3/WAV/M4A audio and MP4 video via FFmpeg + Whisper.'],
+            ['shield', 'var(--emerald-bg);color:var(--emerald-tx)', 'Zero-Fabrication Guardrails', 'Rule-based validator prevents invented owners, fake deadlines, or ungrounded decisions on every run.'],
+            ['link', 'var(--purple-bg);color:var(--purple-tx)', 'Clickable Transcript Evidence', 'Jump from any decision or action item straight to the exact highlighted transcript segment.'],
+            ['edit', 'var(--amber-bg);color:var(--amber-tx)', 'Human Review & Editing', 'Confirm, edit, reject, add missed tasks manually, and regenerate a clean executive report.'],
+            ['chart', 'var(--grad-soft);color:var(--primary)', 'Precision & Recall Evaluation', 'Benchmark extraction accuracy against manually annotated ground truth with P/R/F1 scores.'],
+            ['down', 'var(--rose-bg);color:var(--rose-tx)', 'PDF & CSV Exports', 'Download styled PDF meeting reports and export filtered action items to CSV in one click.'],
+          ].map(([ico, bg, t, d]) => `
+            <div class="card lift feature-card p-5">
+              <div class="kpi-icon" style="background:${bg};margin-bottom:14px">${ic(ico, 20)}</div>
+              <h3 style="font-size:15.5px;font-weight:800">${t}</h3>
+              <p class="text-xs muted mt-2" style="line-height:1.65">${d}</p>
             </div>`).join('')}
+        </div>
+        <div class="cta-band mt-5" style="margin-top:46px">
+          <h2 style="font-size:clamp(24px,3.2vw,34px);font-weight:800;letter-spacing:-0.03em">Ready to analyze your next meeting?</h2>
+          <p style="max-width:560px;margin:10px auto 24px;opacity:.92;font-size:15px">Upload a transcript, MP3/WAV/M4A recording, or MP4 video and get a verified report in seconds.</p>
+          <div class="row" style="justify-content:center;gap:12px">
+            <a href="#/analyze" class="btn" style="background:#fff;color:#312e81;font-weight:800;padding:12px 24px">${ic('sparkles', 15)} Analyze New Meeting</a>
+            <a href="#/dashboard" class="btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.32);padding:12px 22px">Open Dashboard ${ic('arrowR', 14)}</a>
+          </div>
         </div>
       </section>`;
     document.getElementById('theme-btn').onclick = toggleTheme;
+    document.querySelectorAll('[data-jump-tab]').forEach((b) => {
+      b.onclick = () => { state.analyzeTab = b.dataset.jumpTab; state.selectedFile = null; nav('#/analyze'); };
+    });
     document.getElementById('landing-demo').onclick = async () => {
       try {
         const rep = await api('/api/meetings/demo?sample_id=q4-product-launch', { method: 'POST' });
@@ -453,7 +484,7 @@
                   <button class="btn btn-secondary btn-sm" id="dash-demo">${ic('play', 14)} Run Demo Sample</button>
                 </div>
               </div>` : data.recent_meetings.map(mt => `
-                <a href="#/reports/${mt.id}" class="between" style="padding:13px 10px;border-bottom:1px solid var(--border);border-radius:10px">
+                <a href="#/reports/${mt.id}" class="between meeting-row">
                   <div style="min-width:0">
                     <div class="row" style="gap:7px"><b class="text-sm">${esc(mt.title)}</b><span class="${badgeClass(mt.status)}">${esc(mt.status)}</span>${mt.is_demo ? '<span class="badge b-purple">Demo</span>' : ''}</div>
                     <div class="text-xs muted mt-1">${fmtDate(mt.meeting_date)} • ${(mt.participants || []).length} speakers • ${mt.decisions_count} decisions • ${mt.action_items_count} tasks</div>
@@ -501,8 +532,9 @@
         <form class="card p-5 col" id="analyze-form" style="gap:16px">
           <div class="mode-tabs">
             <button type="button" class="mode-tab ${tab === 'paste' ? 'active' : ''}" data-mt="paste">Paste Text</button>
-            <button type="button" class="mode-tab ${tab === 'file' ? 'active' : ''}" data-mt="file">${ic('file', 14)} Upload Transcript</button>
-            <button type="button" class="mode-tab ${tab === 'audio' ? 'active' : ''}" data-mt="audio">${ic('mic', 14)} Upload Recording</button>
+            <button type="button" class="mode-tab ${tab === 'file' ? 'active' : ''}" data-mt="file">${ic('file', 14)} Transcript</button>
+            <button type="button" class="mode-tab ${tab === 'audio' ? 'active' : ''}" data-mt="audio">${ic('mic', 14)} Upload Audio</button>
+            <button type="button" class="mode-tab video-tab ${tab === 'video' ? 'active' : ''}" data-mt="video">${ic('video', 14)} Upload Video</button>
           </div>
           <div class="grid g-3">
             <div style="grid-column:span 2"><label class="label">Meeting Title *</label><input class="input" id="an-title" required value="${esc(d.title)}" placeholder="e.g. Q4 Product Launch Readiness Review" /></div>
@@ -521,14 +553,50 @@
             <div>
               <label class="label">Meeting Transcript (speaker labels &amp; timestamps preserved)</label>
               <textarea class="textarea mono" id="an-text" rows="11" placeholder="[00:00:15] Priya Nair: Good morning everyone.&#10;[00:01:18] Priya Nair: We decided to freeze new features until launch.&#10;[00:02:20] David Kim: I will run the load test benchmark by 2026-12-24.">${esc(d.transcript)}</textarea>
+            </div>` : (tab === 'audio' || tab === 'video') ? `
+            <div>
+              ${!whisperOk ? `<div class="banner banner-amber" style="margin-bottom:12px">${ic('alert', 16)}<div class="text-xs"><b>Whisper speech-to-text is not configured on this server.</b> Uploading audio or video will honestly report the missing Whisper backend instead of fabricating transcripts. Configure <span class="mono">OPENAI_API_KEY</span> or local <span class="mono">faster-whisper</span> in <span class="mono">backend/.env</span>, or use Demo Mode on the right.</div></div>` : ''}
+              <div class="grid g-2" style="margin-bottom:12px;gap:12px">
+                <button type="button" id="pick-audio-btn" class="upload-option-card" style="cursor:pointer;text-align:left;display:flex;align-items:center;gap:14px;${tab === 'audio' ? 'border-color:rgba(59,130,246,0.85)!important;box-shadow:0 0 0 3px rgba(59,130,246,0.18),0 14px 28px -16px rgba(37,99,235,0.65)!important;' : ''}">
+                  <div class="kpi-icon" style="background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 8px 18px -8px rgba(37,99,235,0.7)">${ic('mic', 20)}</div>
+                  <div style="min-width:0">
+                    <div class="bold text-sm">Upload Audio</div>
+                    <div class="row mt-1" style="gap:5px"><span class="mini-pill blue">MP3 · WAV · M4A</span><span class="mini-pill">Max 50 MB</span></div>
+                  </div>
+                </button>
+                <button type="button" id="pick-video-btn" class="upload-option-card" style="cursor:pointer;text-align:left;display:flex;align-items:center;gap:14px;${tab === 'video' ? 'border-color:rgba(168,85,247,0.9)!important;box-shadow:0 0 0 3px rgba(168,85,247,0.2),0 14px 28px -16px rgba(139,92,246,0.7)!important;' : ''}">
+                  <div class="kpi-icon" style="background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;box-shadow:0 8px 18px -8px rgba(139,92,246,0.75)">${ic('video', 20)}</div>
+                  <div style="min-width:0">
+                    <div class="bold text-sm">Upload Video</div>
+                    <div class="row mt-1" style="gap:5px"><span class="mini-pill purple">MP4</span><span class="mini-pill">Auto Audio · 50 MB</span></div>
+                  </div>
+                </button>
+              </div>
+              <input type="file" id="an-audio-only" style="display:none" accept=".mp3,.wav,.m4a" />
+              <input type="file" id="an-video-only" style="display:none" accept=".mp4" />
+              <div class="dropzone" id="dropzone" style="padding:28px 20px">
+                <input type="file" id="an-file" style="display:none" accept="${tab === 'video' ? '.mp4' : '.mp3,.wav,.m4a,.mp4'}" />
+                <div class="dropzone-icon" style="color:${tab === 'video' ? 'var(--purple-tx)' : 'var(--primary)'}">${ic(tab === 'video' ? 'video' : 'upload', 26)}</div>
+                <div class="bold text-sm">${tab === 'video' ? 'Drag &amp; drop an MP4 video meeting here, or click Upload Video' : 'Or drag &amp; drop an audio or MP4 video file here'}</div>
+                <div class="text-xs muted mt-1">${tab === 'video' ? 'Video: MP4 • Audio extracted automatically via FFmpeg (Max 50 MB)' : 'Audio: MP3, WAV, M4A • Video: MP4 (Max 50 MB)'}</div>
+              </div>
+              ${state.selectedFile ? `
+                <div class="banner banner-emerald mt-3 between">
+                  <span class="text-xs bold">${ic(state.selectedFile.name.toLowerCase().endsWith('.mp4') ? 'video' : 'mic', 14)} ${esc(state.selectedFile.name)} (${fmtBytes(state.selectedFile.size)})</span>
+                  <button type="button" class="btn btn-ghost btn-xs" id="clear-file">${ic('x', 13)} Remove</button>
+                </div>
+                ${state.selectedFile.name.toLowerCase().endsWith('.mp4') ? `
+                  <div class="banner banner-blue mt-2" id="video-extract-notice">
+                    ${ic('video', 15)}
+                    <span class="text-xs bold">Video uploaded. Audio will be extracted automatically for transcription.</span>
+                  </div>` : ''}` : ''}
             </div>` : `
             <div>
-              ${tab === 'audio' && !whisperOk ? `<div class="banner banner-amber mb-3" style="margin-bottom:12px">${ic('alert', 16)}<div class="text-xs"><b>Whisper speech-to-text is not configured on this server.</b> Uploading audio will honestly report the missing Whisper backend instead of fabricating transcripts. Configure <span class="mono">OPENAI_API_KEY</span> or local <span class="mono">faster-whisper</span> in <span class="mono">backend/.env</span>, or use Demo Mode on the right.</div></div>` : ''}
               <div class="dropzone" id="dropzone">
-                <input type="file" id="an-file" style="display:none" accept="${tab === 'audio' ? '.mp3,.wav,.m4a,.mp4' : '.txt,.pdf,.docx,.vtt,.srt,.md'}" />
-                <div style="color:var(--primary);margin-bottom:8px">${ic('upload', 34)}</div>
-                <div class="bold text-sm">Drag &amp; drop your ${tab === 'audio' ? 'recording' : 'transcript'} here, or click to browse</div>
-                <div class="text-xs muted mt-1">${tab === 'audio' ? 'Supports MP3, WAV, M4A, MP4 (Max 50 MB)' : 'Supports TXT, PDF, DOCX (Max 50 MB)'}</div>
+                <input type="file" id="an-file" style="display:none" accept=".txt,.pdf,.docx,.vtt,.srt,.md" />
+                <div class="dropzone-icon" style="color:var(--primary)">${ic('upload', 28)}</div>
+                <div class="bold text-sm">Drag &amp; drop your transcript here, or click to browse</div>
+                <div class="text-xs muted mt-1">Supports TXT, PDF, DOCX, SRT, VTT, MD (Max 50 MB)</div>
               </div>
               ${state.selectedFile ? `
                 <div class="banner banner-emerald mt-3 between">
@@ -589,17 +657,32 @@
 
     const dz = document.getElementById('dropzone');
     const fi = document.getElementById('an-file');
-    const pickFile = (file) => {
+    const pickFile = (file, modeOverride) => {
       if (!file) return;
       const ext = file.name.includes('.') ? '.' + file.name.split('.').pop().toLowerCase() : '';
-      const allowed = tab === 'audio' ? ['.mp3', '.wav', '.m4a', '.mp4'] : ['.txt', '.pdf', '.docx', '.vtt', '.srt', '.md'];
+      const mode = modeOverride || tab;
+      const allowed = mode === 'video' ? ['.mp4'] : mode === 'audio' ? ['.mp3', '.wav', '.m4a', '.mp4'] : ['.txt', '.pdf', '.docx', '.vtt', '.srt', '.md'];
       if (!allowed.includes(ext)) { toast(`Unsupported file type ${ext}. Allowed: ${allowed.join(', ')}`, 'error'); return; }
       if (file.size > 50 * 1024 * 1024) { toast('File exceeds 50 MB limit.', 'error'); return; }
       syncDraft();
+      if (ext === '.mp4') state.analyzeTab = 'video';
+      else if (['.mp3', '.wav', '.m4a'].includes(ext)) state.analyzeTab = 'audio';
       state.selectedFile = file;
       if (!state.analyzeDraft.title) state.analyzeDraft.title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
       renderAnalyze();
     };
+    const pickAudioBtn = document.getElementById('pick-audio-btn');
+    const pickVideoBtn = document.getElementById('pick-video-btn');
+    const audioOnlyInput = document.getElementById('an-audio-only');
+    const videoOnlyInput = document.getElementById('an-video-only');
+    if (pickAudioBtn && audioOnlyInput) {
+      pickAudioBtn.onclick = () => audioOnlyInput.click();
+      audioOnlyInput.onchange = () => pickFile(audioOnlyInput.files[0], 'audio');
+    }
+    if (pickVideoBtn && videoOnlyInput) {
+      pickVideoBtn.onclick = () => videoOnlyInput.click();
+      videoOnlyInput.onchange = () => pickFile(videoOnlyInput.files[0], 'video');
+    }
     if (dz && fi) {
       dz.onclick = () => fi.click();
       fi.onchange = () => pickFile(fi.files[0]);
@@ -650,14 +733,16 @@
             body: JSON.stringify({ title: state.analyzeDraft.title.trim(), meeting_date: state.analyzeDraft.date, transcript: state.analyzeDraft.transcript.trim(), provider: state.analyzeDraft.provider }),
           });
         } else {
-          if (!state.selectedFile) throw new Error(`Please select a ${tab === 'audio' ? 'recording' : 'transcript'} file first.`);
+          const isMediaTab = (tab === 'audio' || tab === 'video');
+          if (!state.selectedFile) throw new Error(`Please select a ${tab === 'video' ? 'MP4 video' : tab === 'audio' ? 'recording' : 'transcript'} file first.`);
           const fd = new FormData();
           fd.append('title', state.analyzeDraft.title.trim());
           fd.append('meeting_date', state.analyzeDraft.date);
           fd.append('provider', state.analyzeDraft.provider);
           fd.append('file', state.selectedFile);
-          setP(15, tab === 'audio' ? 'Uploading recording for Whisper transcription...' : 'Uploading transcript file...');
-          rep = await uploadWithProgress(tab === 'audio' ? '/api/meetings/analyze-audio' : '/api/meetings/analyze-file', fd, (p) => setP(Math.min(85, Math.max(15, p)), p >= 99 ? (tab === 'audio' ? 'Transcribing audio locally with Whisper (may take 30–90s for long recordings)...' : 'Analyzing conversation...') : 'Uploading...'));
+          const isVideo = state.selectedFile.name.toLowerCase().endsWith('.mp4');
+          setP(15, isMediaTab ? (isVideo ? 'Uploading MP4 video for automatic audio extraction...' : 'Uploading recording for Whisper transcription...') : 'Uploading transcript file...');
+          rep = await uploadWithProgress(isMediaTab ? '/api/meetings/analyze-audio' : '/api/meetings/analyze-file', fd, (p) => setP(Math.min(85, Math.max(15, p)), p >= 99 ? (isMediaTab ? (isVideo ? 'Extracting audio with FFmpeg & transcribing with Whisper...' : 'Transcribing audio locally with Whisper (may take 30–90s for long recordings)...') : 'Analyzing conversation...') : 'Uploading...'));
         }
         setP(100, 'Complete!');
         state.selectedFile = null;
