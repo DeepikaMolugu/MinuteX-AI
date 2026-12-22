@@ -76,6 +76,27 @@ def generate_meeting_pdf(meeting_data: dict) -> bytes:
     )
     story.append(Paragraph(meta, subtitle_style))
 
+    # Analysis notes / warnings (e.g. LLM fallback reason or single-speaker local audio)
+    notes_list = list(meeting_data.get("warnings") or [])
+    if participants == ["Speaker 1"] and (meeting_data.get("transcript") or {}).get("transcription_engine"):
+        notes_list.append(
+            "Local Whisper transcription does not perform speaker diarization; all segments are labeled Speaker 1."
+        )
+    if notes_list:
+        note_style = ParagraphStyle(
+            "MMNote",
+            parent=small_style,
+            fontSize=8.0,
+            leading=11.0,
+            textColor=colors.HexColor("#92400e"),
+            backColor=colors.HexColor("#fffbeb"),
+            borderColor=colors.HexColor("#fcd34d"),
+            borderWidth=0.6,
+            borderPadding=6,
+            spaceAfter=8,
+        )
+        story.append(Paragraph("<b>Analysis Notes:</b> " + escape(" | ".join(notes_list)), note_style))
+
     # Summary
     story.append(Paragraph("1. Executive Summary", h2_style))
     story.append(Paragraph(escape(meeting_data.get("short_summary") or "No summary generated."), body_style))

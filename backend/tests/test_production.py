@@ -318,3 +318,26 @@ def test_production_secret_key_and_postgres_url_normalization(monkeypatch):
 
     norm = _normalize_database_url("postgres://user:pass@host:5432/db")
     assert norm.startswith("postgresql")
+
+
+def test_audio_housekeeping_questions_and_topic_noise_filtered():
+    noisy_tx = """[00:00:05] Speaker 1: Morning guys, switch on your camera and raise your hand.
+[00:00:12] Speaker 1: Can you switch on your camera please? Switch on your camera!
+[00:00:20] Speaker 1: So how we are going to start?
+[00:00:30] Speaker 1: Today is group discussion on corporate communication and corporate communication ethics.
+[00:00:45] Speaker 1: Abhishek what is corporate communication according to you?
+[00:01:00] Speaker 1: Kushijan, can you switch on your camera?
+[00:01:15] Speaker 1: Can you build upon Abhishek's argument about corporate communication?"""
+    res = analyze_transcript(noisy_tx, "Audio Noise Test", "2026-12-22", provider="nlp_local")
+    topics_low = " | ".join(res["analysis"]["topics"]).lower()
+    assert "switch your" not in topics_low
+    assert "your camera" not in topics_low
+    assert "raise your" not in topics_low
+    assert "corporate communication" in topics_low
+    assert "single-speaker" in res["analysis"]["short_summary"].lower()
+
+    unr = [u["description"].lower() for u in res["analysis"]["unresolved_points"]]
+    assert not any("switch on your camera" in u for u in unr)
+    assert not any("how we are going to start" in u for u in unr)
+    assert any("abhishek what is corporate communication" in u for u in unr)
+    assert any("build upon abhishek" in u for u in unr)

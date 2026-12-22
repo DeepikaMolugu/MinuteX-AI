@@ -1099,7 +1099,22 @@
                 <div class="card p-4" style="padding:14px 12px"><div class="text-xs bold">Owner Accuracy</div><div style="font-size:22px;font-weight:850;color:var(--emerald-tx);margin-top:4px">${fmtPct(m.owner_accuracy.accuracy)}</div><div class="text-xs muted">${m.owner_accuracy.correct}/${m.owner_accuracy.total} matched correct</div></div>
                 <div class="card p-4" style="padding:14px 12px"><div class="text-xs bold">Deadline Accuracy</div><div style="font-size:22px;font-weight:850;color:var(--emerald-tx);margin-top:4px">${fmtPct(m.deadline_accuracy.accuracy)}</div><div class="text-xs muted">${m.deadline_accuracy.correct}/${m.deadline_accuracy.total} matched correct</div></div>
               </div>
-              <div class="banner banner-blue"><div class="text-xs"><b>Formulas:</b> Precision = TP / (TP + FP) • Recall = TP / (TP + FN) • F1 = 2×(P×R)/(P+R)<br/>${esc(m.disclaimer)}</div></div>`}
+              <div class="banner banner-blue"><div class="text-xs"><b>Formulas:</b> Precision = TP / (TP + FP) • Recall = TP / (TP + FN) • F1 = 2×(P×R)/(P+R)<br/>${esc(m.disclaimer)}</div></div>
+              ${(m.decisions.matches || []).length ? `<div class="card p-4" style="background:var(--emerald-bg);border-color:var(--emerald-bd)"><div class="text-xs bold" style="color:var(--emerald-tx)">Matched Decisions — TP (${m.decisions.matches.length})</div>${m.decisions.matches.map((dm) => `<div class="text-xs mt-1">✓ ${esc(dm.ground_truth)} <span class="mono muted">(sim ${dm.similarity})</span></div>`).join('')}</div>` : ''}
+              ${(m.action_items.matches || []).length ? `<div class="card p-4"><div class="text-xs bold" style="margin-bottom:6px">Matched Action Items — TP (${m.action_items.matches.length})</div><div class="col" style="gap:6px;max-height:200px;overflow-y:auto">${m.action_items.matches.map((mt) => `<div style="border:1px solid var(--border);background:var(--surface-2);border-radius:10px;padding:9px;font-size:11.5px"><div class="between"><b>${esc(mt.ground_truth)}</b><span class="mono" style="color:var(--primary)">sim ${mt.similarity}</span></div><div class="row mt-1" style="gap:12px"><span>${mt.owner_correct ? '✓' : '✗'} Owner: <b>${esc(mt.pred_owner)}</b> (gt: ${esc(mt.gt_owner)})</span><span>${mt.deadline_correct ? '✓' : '✗'} Deadline: <b>${esc(mt.pred_deadline)}</b> (gt: ${esc(mt.gt_deadline)})</span></div></div>`).join('')}</div></div>` : ''}
+              ${((m.decisions.false_negative_items || []).length || (m.action_items.false_negative_items || []).length || (m.decisions.false_positive_items || []).length || (m.action_items.false_positive_items || []).length) ? `
+                <div class="grid g-2">
+                  <div class="card p-4" style="background:var(--amber-bg);border-color:var(--amber-bd)">
+                    <div class="text-xs bold" style="color:var(--amber-tx)">Missed Items — FN (${(m.decisions.false_negative_items || []).length + (m.action_items.false_negative_items || []).length})</div>
+                    ${(m.decisions.false_negative_items || []).map((d) => `<div class="text-xs mt-1">• [Decision] ${esc(d)}</div>`).join('')}
+                    ${(m.action_items.false_negative_items || []).map((a) => `<div class="text-xs mt-1">• [Task] ${esc(a.description)}</div>`).join('')}
+                  </div>
+                  <div class="card p-4" style="background:var(--rose-bg);border-color:var(--rose-bd)">
+                    <div class="text-xs bold" style="color:var(--rose-tx)">Extra / Incorrect — FP (${(m.decisions.false_positive_items || []).length + (m.action_items.false_positive_items || []).length})</div>
+                    ${(m.decisions.false_positive_items || []).map((d) => `<div class="text-xs mt-1">• [Decision] ${esc(d)}</div>`).join('')}
+                    ${(m.action_items.false_positive_items || []).map((a) => `<div class="text-xs mt-1">• [Task] ${esc(a.description)}</div>`).join('')}
+                  </div>
+                </div>` : ''}`}
           </div>
           ${state.evalHistory.length ? `<div class="card p-5"><div class="label">Saved Evaluation History (${state.evalHistory.length})</div><div class="col" style="gap:6px;max-height:170px;overflow-y:auto">${state.evalHistory.map((h) => `<button class="between" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);cursor:pointer;font-size:12px" data-evh="${h.id}"><b>${esc(h.title)}</b><span style="color:var(--primary);font-weight:700">F1: ${fmtPct(h.metrics?.overall?.f1_score)}</span></button>`).join('')}</div></div>` : ''}
         </div>

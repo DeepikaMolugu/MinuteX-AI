@@ -315,33 +315,82 @@ export default function EvaluationPage() {
                     />
                   </div>
 
-                  {/* Item-level Match Breakdown */}
-                  <div className="space-y-2">
+                  {/* Item-level Match / Missed (FN) / Extra (FP) Inspector */}
+                  <div className="space-y-3">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Matched Action Items ({m.action_items.matches?.length || 0})
+                      Matched Action Items — TP ({m.action_items.matches?.length || 0})
                     </h3>
                     <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                      {(m.action_items.matches || []).map((mt, i) => (
-                        <div key={i} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs space-y-1 dark:border-slate-800 dark:bg-slate-900/50">
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white">{mt.ground_truth}</span>
-                            <span className="shrink-0 font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
-                              sim {mt.similarity}
-                            </span>
+                      {(m.action_items.matches || []).length === 0 ? (
+                        <p className="text-xs text-slate-400">No matched action items.</p>
+                      ) : (
+                        (m.action_items.matches || []).map((mt, i) => (
+                          <div key={i} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs space-y-1 dark:border-slate-800 dark:bg-slate-900/50">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white">{mt.ground_truth}</span>
+                              <span className="shrink-0 font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
+                                sim {mt.similarity}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-3 text-[11px]">
+                              <span className="inline-flex items-center gap-1">
+                                {mt.owner_correct ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                                Owner: <strong>{mt.pred_owner}</strong> (gt: {mt.gt_owner})
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                {mt.deadline_correct ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                                Deadline: <strong>{mt.pred_deadline}</strong> (gt: {mt.gt_deadline})
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex flex-wrap gap-3 text-[11px]">
-                            <span className="inline-flex items-center gap-1">
-                              {mt.owner_correct ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-rose-500" />}
-                              Owner: <strong>{mt.pred_owner}</strong> (gt: {mt.gt_owner})
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              {mt.deadline_correct ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-rose-500" />}
-                              Deadline: <strong>{mt.pred_deadline}</strong> (gt: {mt.gt_deadline})
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                        ))
+                      )}
                     </div>
+
+                    {/* Missed Items (FN) & Incorrectly Extracted (FP) */}
+                    {((m.decisions.false_negative_items?.length || 0) > 0 ||
+                      (m.decisions.false_positive_items?.length || 0) > 0 ||
+                      (m.action_items.false_negative_items?.length || 0) > 0 ||
+                      (m.action_items.false_positive_items?.length || 0) > 0) && (
+                      <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                        <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 text-xs space-y-1.5 dark:border-amber-900/60 dark:bg-amber-950/20">
+                          <p className="font-bold text-amber-800 dark:text-amber-300">
+                            Missed Items — FN ({(m.decisions.false_negative_items?.length || 0) + (m.action_items.false_negative_items?.length || 0)})
+                          </p>
+                          {(m.decisions.false_negative_items || []).map((d, i) => (
+                            <p key={`dfn-${i}`} className="text-[11px] text-slate-700 dark:text-slate-300">• [Decision] {d}</p>
+                          ))}
+                          {(m.action_items.false_negative_items || []).map((a, i) => (
+                            <p key={`afn-${i}`} className="text-[11px] text-slate-700 dark:text-slate-300">• [Task] {a.description}</p>
+                          ))}
+                        </div>
+                        <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-3 text-xs space-y-1.5 dark:border-rose-900/60 dark:bg-rose-950/20">
+                          <p className="font-bold text-rose-800 dark:text-rose-300">
+                            Extra / Incorrect — FP ({(m.decisions.false_positive_items?.length || 0) + (m.action_items.false_positive_items?.length || 0)})
+                          </p>
+                          {(m.decisions.false_positive_items || []).map((d, i) => (
+                            <p key={`dfp-${i}`} className="text-[11px] text-slate-700 dark:text-slate-300">• [Decision] {d}</p>
+                          ))}
+                          {(m.action_items.false_positive_items || []).map((a, i) => (
+                            <p key={`afp-${i}`} className="text-[11px] text-slate-700 dark:text-slate-300">• [Task] {a.description}</p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Decision Matches */}
+                    {(m.decisions.matches?.length || 0) > 0 && (
+                      <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 text-xs space-y-1 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                        <p className="font-bold text-emerald-800 dark:text-emerald-300">
+                          Matched Decisions — TP ({m.decisions.matches.length})
+                        </p>
+                        {m.decisions.matches.map((dm, i) => (
+                          <p key={`dm-${i}`} className="text-[11px] text-slate-700 dark:text-slate-300">
+                            ✓ {dm.ground_truth} <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">(sim {dm.similarity})</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Formulas & Disclaimer */}

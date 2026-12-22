@@ -85,7 +85,9 @@ def extract_text_from_file(filename: str, content: bytes) -> str:
         doc = Document(io.BytesIO(content))
         paragraphs = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
         return "\n".join(paragraphs)
-    raise ValueError(f"Unsupported transcript file type: {ext}. Allowed: .txt, .pdf, .docx")
+    raise ValueError(
+        f"Unsupported transcript file type: {ext}. Allowed: .txt, .pdf, .docx, .srt, .vtt, .md"
+    )
 
 
 def parse_transcript(raw_text: str) -> dict:

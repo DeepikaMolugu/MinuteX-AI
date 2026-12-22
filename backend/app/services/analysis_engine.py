@@ -27,7 +27,20 @@ EXPLICIT_DECISION_PATTERNS = [
 ]
 
 INTERPRETATION_PATTERNS = [
-    re.compile(r"\b(?:sounds like we(?:'ll| should| are going to)|looks like we(?:'re| will)|probably|presumably|i assume|i think we'll|seems like|leaning toward|tentatively|might go with|most likely)\b", re.I),
+    re.compile(
+        r"\b(?:"
+        r"sounds like we(?:'ll| should| are going to)|"
+        r"looks like we(?:'re| will)|"
+        r"we (?:could|might|may) (?:consider|use|try|adopt|go with|switch to|move to)|"
+        r"we should consider|"
+        r"maybe we (?:should|can|could)|"
+        r"i (?:suggest|recommend|propose)(?: that)?|"
+        r"one (?:option|idea) is|"
+        r"what if we|"
+        r"probably|presumably|i assume|i think we'll|seems like|leaning toward|tentatively|might go with|most likely"
+        r")\b",
+        re.I,
+    ),
 ]
 
 ACTION_PATTERNS = [
@@ -98,6 +111,22 @@ PRIORITY_LOW_RE = re.compile(r"\b(low priority|whenever|nice to have|later|event
 DISAGREEMENT_RE = re.compile(r"\b(disagree|push back|concern(?:ed)?|risk|not sure about|i worry|skeptical|conflict|however|on the other hand|blocked on|hold off|wait until|still debating)\b", re.I)
 PENDING_DECISION_RE = re.compile(r"\b(tbd|to be determined|haven't decided|not decided|still open|unresolved|revisit|table this|park this|decide later|next meeting|pending approval|waiting for|need more (?:info|data|clarity))\b", re.I)
 
+HOUSEKEEPING_QUESTION_RE = re.compile(
+    r"\b("
+    r"switch on (?:your|the) (?:camera|cam|mic|microphone|video)|"
+    r"turn on (?:your|the) (?:camera|cam|mic|microphone|video)|"
+    r"camera (?:on|off|please|piece)|"
+    r"unmute yourself|please unmute|mute yourself|"
+    r"raise your hand|lower your hand|"
+    r"can you hear me|am i audible|are you able to hear|"
+    r"can (?:you|everyone) see my screen|"
+    r"how (?:are )?we (?:are )?going to start|"
+    r"are we ready to start|shall we (?:start|begin)|"
+    r"sounds good|makes sense|any other questions"
+    r")\b",
+    re.I,
+)
+
 
 def _extract_deadline_phrase(text: str) -> Optional[str]:
     for pat in DEADLINE_EXTRACT_PATTERNS:
@@ -158,13 +187,25 @@ def _extract_topics(segments: list[dict], max_topics: int = 5) -> list[str]:
     words: Counter[str] = Counter()
     extra_stop = {
         "yeah", "okay", "sure", "right", "great", "good", "well", "just", "like",
-        "know", "think", "going", "need", "want", "make", "also", "then", "there",
+        "know", "think", "going", "need", "needs", "want", "make", "also", "then", "there",
         "here", "really", "actually", "maybe", "let", "got", "get", "take", "send",
         "share", "check", "update", "review", "work", "time", "week", "today", "tomorrow",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
         "before", "after", "next", "last", "very", "much", "more", "some", "other",
         "agreed", "decided", "still", "first", "second", "third", "back", "into",
-        "over", "under", "speaker", "unknown", "everyone", "team", "meeting", "will",
+        "over", "under", "speaker", "unknown", "everyone", "everybody", "guys", "team",
+        "meeting", "will",
+        # Spoken pronouns, possessives, fillers & call-housekeeping noise
+        "your", "yours", "their", "theirs", "ours", "his", "her", "hers", "its", "mine",
+        "who", "whom", "whose", "what", "which", "when", "where", "why", "how",
+        "all", "any", "both", "each", "few", "many", "most", "such", "only", "own",
+        "same", "too", "than", "now", "yes", "hello", "hey", "morning", "afternoon",
+        "evening", "please", "piece", "thank", "thanks", "sorry", "come", "look", "feel",
+        "switch", "switched", "turn", "raise", "raised", "hand", "hands", "camera",
+        "cameras", "mic", "microphone", "mute", "unmute", "video", "audio", "screen",
+        "zoom", "call", "start", "starting", "tell", "told", "say", "said", "says",
+        "talk", "talking", "give", "given", "read", "must", "even", "because", "about",
+        "one", "two", "people", "person", "thing", "things", "way", "point", "points",
     }
     for seg in segments:
         toks = [
@@ -243,7 +284,7 @@ def run_local_nlp_analysis(parsed: dict, title: str, meeting_date: str) -> dict:
                         }
                     )
             elif is_interp and not is_question and re.search(
-                r"\b(go with|launch|ship|move|postpone|delay|use|adopt|budget|deadline|release|pricing|scope|plan|feature|keep|open|drop|defer|include|waitlist|beta|pilot|rollout|migrate|next week|monday|friday|january|february|march|april|may|june|july|august|september|october|november|december|q[1-4])\b",
+                r"\b(go with|consider|using|use|try|switch|recommend|suggest|propose|option|launch|ship|move|postpone|delay|adopt|budget|deadline|release|pricing|scope|plan|feature|keep|open|drop|defer|include|waitlist|beta|pilot|rollout|migrate|next week|monday|friday|january|february|march|april|may|june|july|august|september|october|november|december|q[1-4])\b",
                 s_low,
             ):
                 key = re.sub(r"\W+", "", s_low)[:55]
@@ -294,7 +335,11 @@ def run_local_nlp_analysis(parsed: dict, title: str, meeting_date: str) -> dict:
                     first_word = clause.split()[0].lower().rstrip(",.")
                     if first_word in TASK_VERBS:
                         extracted_task = clause[0].upper() + clause[1:]
-                        extracted_owner = speaker if speaker != "Unknown Speaker" else OWNER_MISSING
+                        # Never assign synthetic placeholder labels ("Speaker 1") from un-diarized audio as a real owner
+                        is_synthetic_single = (
+                            speaker in {"Unknown Speaker", "Speaker 1"} and participants == ["Speaker 1"]
+                        )
+                        extracted_owner = OWNER_MISSING if (speaker == "Unknown Speaker" or is_synthetic_single) else speaker
 
             # Third-person assignment: "Priya will ...", "David should ...", "Maya needs to ..."
             if not extracted_task:
@@ -385,7 +430,7 @@ def run_local_nlp_analysis(parsed: dict, title: str, meeting_date: str) -> dict:
                 point_type = "Pending Decision"
             elif DISAGREEMENT_RE.search(s) and not is_explicit:
                 point_type = "Disagreement"
-            elif is_question and not re.match(r"^(?:sounds good|right|okay|makes sense|are we ready|can you hear me|any other questions|shall we start)\??$", s_low.strip()):
+            elif is_question and not HOUSEKEEPING_QUESTION_RE.search(s) and not re.match(r"^(?:sounds good|right|okay|makes sense|are we ready|can you hear me|any other questions|shall we start)\??$", s_low.strip()):
                 # Check if next segment directly gives a short affirmative answer or leaves it open
                 next_seg = segments[idx + 1] if idx + 1 < len(segments) else None
                 if next_seg is None:
@@ -417,11 +462,12 @@ def run_local_nlp_analysis(parsed: dict, title: str, meeting_date: str) -> dict:
     missing_owners = sum(1 for a in action_items if a["owner"] == OWNER_MISSING)
     missing_deadlines = sum(1 for a in action_items if a["deadline"] == DEADLINE_MISSING)
 
-    speaker_label = (
-        f"{len(participants)} identified speaker(s) ({', '.join(participants[:6])}{'...' if len(participants) > 6 else ''})"
-        if participants
-        else "unlabeled speakers"
-    )
+    if participants == ["Speaker 1"]:
+        speaker_label = "single-speaker label (Speaker 1 — speaker diarization unavailable on local audio)"
+    elif participants:
+        speaker_label = f"{len(participants)} identified speaker(s) ({', '.join(participants[:6])}{'...' if len(participants) > 6 else ''})"
+    else:
+        speaker_label = "unlabeled speakers"
     topic_str = ", ".join(topics[:4])
 
     short_summary = (
