@@ -50,15 +50,47 @@ TASK_VERBS = {
 }
 
 DEADLINE_EXTRACT_PATTERNS = [
-    re.compile(r"\bby\s+(\d{4}-\d{2}-\d{2})\b", re.I),
-    re.compile(r"\bby\s+((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b", re.I),
+    re.compile(r"\b(?:by|before|due|until|on)\s+(\d{4}-\d{2}-\d{2})\b", re.I),
+    re.compile(r"\b(?:by|before|due|until|on)\s+((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b", re.I),
     re.compile(r"\b((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b", re.I),
-    re.compile(r"\b(?:by|before|due|until|on)\s+(end of (?:day|week|month)|eod|eow|eom|tomorrow|today|tonight|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I),
-    re.compile(r"\b(end of (?:day|week|month)|eod|eow|eom|tomorrow|today|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|this (?:friday|monday|tuesday|wednesday|thursday))\b", re.I),
+    re.compile(r"\b(?:by|before|due|until|on)\s+(end of (?:day|week|month)|eod today|eod|eow|eom|tomorrow(?: (?:morning|afternoon|evening|eod))?|today|tonight|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|this (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I),
+    re.compile(r"\b(end of (?:day|week|month)|eod today|eod|eow|eom|tomorrow(?: (?:morning|afternoon|evening|eod))?|today|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)|this (?:friday|monday|tuesday|wednesday|thursday|week))\b", re.I),
     re.compile(r"\b(in\s+\d+\s+(?:day|week|month)s?)\b", re.I),
     re.compile(r"\b(\d{4}-\d{2}-\d{2})\b"),
     re.compile(r"\b(\d{1,2}/\d{1,2}(?:/\d{2,4})?)\b"),
 ]
+
+# Remove inline/trailing deadline phrases and priority tags from task titles
+# while preserving the core actionable verb/object (e.g. "and share the latency report").
+STRIP_DEADLINE_CLAUSE_RE = re.compile(
+    r"\s*(?:,\s*)?\b(?:by|before|due|until|on)\s+"
+    r"(?:"
+    r"\d{4}-\d{2}-\d{2}"
+    r"|\d{1,2}/\d{1,2}(?:/\d{2,4})?"
+    r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?"
+    r"|end of (?:day|week|month)|eod today|eod|eow|eom"
+    r"|tomorrow(?: (?:morning|afternoon|evening|eod))?|today|tonight"
+    r"|(?:next|this)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week)"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+    r"|launch|release"
+    r")\b(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?(?:\s+[A-Z]{2,4})?)?",
+    re.IGNORECASE,
+)
+
+STRIP_TRAILING_IN_DURATION_RE = re.compile(
+    r"\s+\b(?:in\s+\d+\s+(?:day|week|month)s?|tomorrow(?: (?:morning|afternoon|evening|eod))?|today|tonight|eod|eow|eom)\b(?=\s*(?:$|[.,;]))",
+    re.IGNORECASE,
+)
+
+STRIP_PRIORITY_PHRASE_RE = re.compile(
+    r"\s+\bas\s+a\s+(?:high|medium|low|top|urgent)\s+priority(?:\s+task|\s+item|\s+blocker)?\b",
+    re.IGNORECASE,
+)
+
+POLITE_REQUEST_NOISE_RE = re.compile(
+    r"\b(?:when you get a chance|if you don't mind|could you tell me|can you explain|do you know|are you able to)\b",
+    re.IGNORECASE,
+)
 
 PRIORITY_HIGH_RE = re.compile(r"\b(urgent|asap|critical|blocker|blocking|immediately|high priority|top priority|p0|p1|must have|crucial|today|eod)\b", re.I)
 PRIORITY_LOW_RE = re.compile(r"\b(low priority|whenever|nice to have|later|eventually|no rush|p3|minor)\b", re.I)
@@ -73,6 +105,19 @@ def _extract_deadline_phrase(text: str) -> Optional[str]:
         if m:
             return m.group(1).strip()
     return None
+
+
+def _clean_task_title(raw_task: str) -> str:
+    """Strip trailing/inline deadline and priority boilerplate from task titles cleanly."""
+    t = re.sub(r"\s+", " ", raw_task).strip(" .,:;-")
+    t = re.sub(r"^please\s+", "", t, flags=re.I)
+    t = STRIP_PRIORITY_PHRASE_RE.sub("", t)
+    t = STRIP_DEADLINE_CLAUSE_RE.sub("", t)
+    t = STRIP_TRAILING_IN_DURATION_RE.sub("", t)
+    # Remove any dangling connector/whitespace left behind
+    t = re.sub(r"\s+(?:and|or|to|for|by|before|on|due|until)\s*$", "", t, flags=re.I)
+    t = re.sub(r"\s{2,}", " ", t).strip(" .,:;-")
+    return (t[0].upper() + t[1:]) if t else ""
 
 
 def _detect_priority(text: str) -> str:
@@ -286,40 +331,43 @@ def run_local_nlp_analysis(parsed: dict, title: str, meeting_date: str) -> dict:
                         if "should" in s_low or "ought" in s_low:
                             is_suggested_task = True
 
-            # Direct request: "Alex, can you send ..." or "Can you update ..."
-            if not extracted_task and is_question:
-                m_req = re.match(r"^(?:([A-Z][a-z]+),\s*)?(?:can|could|would)\s+you\s+(?:please\s+)?([a-z]+[^?]*)\??$", s, re.I)
+            # Direct request: "Alex, can you send ..." — treated strictly as a low-confidence
+            # SUGGESTED task (never confirmed, filtered out of strict committed benchmarks)
+            # and skips rhetorical/information questions.
+            if not extracted_task and is_question and not POLITE_REQUEST_NOISE_RE.search(s):
+                m_req = re.match(
+                    r"^(?:([A-Z][a-z]+),\s*)?(?:can|could|would)\s+you\s+(?:please\s+)?([a-z]+[^?]*)\??$",
+                    s,
+                    re.I,
+                )
                 if m_req:
+                    cand_owner_txt = m_req.group(1)
                     clause = m_req.group(2).strip()
                     first_word = clause.split()[0].lower().rstrip(",.")
-                    if first_word in TASK_VERBS:
+                    # Only capture explicit directed requests (with a named person or strong action verb)
+                    if cand_owner_txt and first_word in TASK_VERBS and first_word not in {"check", "verify", "confirm", "know", "tell", "clarify"}:
                         extracted_task = clause[0].upper() + clause[1:]
-                        if m_req.group(1):
-                            extracted_owner = _match_known_speaker(m_req.group(1), participants) or OWNER_MISSING
-                        else:
-                            extracted_owner = OWNER_MISSING
+                        extracted_owner = _match_known_speaker(cand_owner_txt, participants) or OWNER_MISSING
                         is_suggested_task = True
 
             if extracted_task:
-                # Strip trailing filler punctuation and clean task wording
-                task_clean = re.sub(r"\s+", " ", extracted_task).strip(" .,:;-")
-                # Remove leading "please "
-                task_clean = re.sub(r"^please\s+", "", task_clean, flags=re.I)
-                if len(task_clean) >= 8:
-                    # Ensure deadline extracted only from the exact sentence/context
-                    dl_phrase = _extract_deadline_phrase(s)
-                    if dl_phrase:
-                        deadline_fmt, _dl_iso = normalize_date_from_text(dl_phrase, meeting_date)
-                    else:
-                        deadline_fmt = DEADLINE_MISSING
+                # Extract deadline from original sentence BEFORE stripping deadline phrase from title
+                dl_phrase = _extract_deadline_phrase(s)
+                if dl_phrase:
+                    deadline_fmt, _dl_iso = normalize_date_from_text(dl_phrase, meeting_date)
+                else:
+                    deadline_fmt = DEADLINE_MISSING
 
+                # Clean trailing deadline/priority boilerplate from displayed task title
+                task_clean = _clean_task_title(extracted_task)
+                if len(task_clean) >= 8:
                     key = re.sub(r"\W+", "", task_clean.lower())[:48]
                     if key not in seen_actions:
                         seen_actions.add(key)
-                        conf = 0.86 if (extracted_owner != OWNER_MISSING and not is_suggested_task) else 0.62
+                        conf = 0.86 if (extracted_owner != OWNER_MISSING and not is_suggested_task) else (0.55 if is_suggested_task else 0.62)
                         action_items.append(
                             {
-                                "description": task_clean[0].upper() + task_clean[1:],
+                                "description": task_clean,
                                 "owner": extracted_owner,
                                 "deadline": deadline_fmt,
                                 "priority": _detect_priority(seg["text"]),
@@ -501,26 +549,56 @@ def _extract_json_block(text: str) -> dict:
     return json.loads(text)
 
 
+def _format_openai_error(exc: Exception) -> str:
+    """Return a clear, user-friendly error message without ever leaking API keys."""
+    try:
+        from openai import (
+            APIConnectionError,
+            APIStatusError,
+            APITimeoutError,
+            AuthenticationError,
+            RateLimitError,
+        )
+    except Exception:
+        return "OpenAI API request failed."
+
+    if isinstance(exc, AuthenticationError):
+        return "Invalid OpenAI API key (HTTP 401). Please check OPENAI_API_KEY in backend/.env."
+    if isinstance(exc, RateLimitError):
+        msg = str(exc).lower()
+        if "insufficient_quota" in msg or "quota" in msg or "billing" in msg or "credit" in msg:
+            return "OpenAI API quota/credits exhausted (HTTP 429). Please check billing or use offline NLP mode."
+        return "OpenAI API rate limit reached (HTTP 429). Please retry shortly."
+    if isinstance(exc, APITimeoutError):
+        return "OpenAI API request timed out. Falling back to offline NLP analyzer."
+    if isinstance(exc, APIConnectionError):
+        return "Could not connect to OpenAI API. Check network connectivity."
+    if isinstance(exc, APIStatusError):
+        return f"OpenAI API returned HTTP {exc.status_code}."
+    return f"OpenAI API error ({type(exc).__name__})."
+
+
 def _call_openai(prompt: str) -> dict:
-    url = "https://api.openai.com/v1/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {settings.openai_api_key}",
-        "Content-Type": "application/json",
-    }
-    body = {
-        "model": settings.openai_model,
-        "response_format": {"type": "json_object"},
-        "temperature": 0.1,
-        "messages": [
-            {"role": "system", "content": "You return strictly grounded JSON meeting analysis reports."},
+    from openai import OpenAI
+
+    client = OpenAI(api_key=settings.openai_api_key, timeout=90.0)
+    response = client.chat.completions.create(
+        model=settings.openai_model,
+        response_format={"type": "json_object"},
+        temperature=0.1,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are MinuteXAI. Return ONLY strictly grounded JSON meeting analysis reports. "
+                    "Never invent speaker names, owners, deadlines, decisions, or tasks."
+                ),
+            },
             {"role": "user", "content": prompt},
         ],
-    }
-    with httpx.Client(timeout=90.0) as client:
-        resp = client.post(url, headers=headers, json=body)
-        resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
-        return _extract_json_block(content)
+    )
+    content = response.choices[0].message.content or "{}"
+    return _extract_json_block(content)
 
 
 def _call_gemini(prompt: str) -> dict:
@@ -555,19 +633,31 @@ def analyze_transcript(
     if not parsed["segments"]:
         raise ValueError("Transcript appears empty or unreadable. Please provide valid meeting text.")
 
+    warnings: list[str] = []
     chosen = (provider or "auto").lower()
     if chosen == "auto":
         active = settings.detect_active_llm()
-    elif chosen == "openai" and settings.openai_api_key:
-        active = "openai"
-    elif chosen == "gemini" and settings.gemini_api_key:
-        active = "gemini"
+    elif chosen == "openai":
+        if settings.openai_api_key:
+            active = "openai"
+        else:
+            warnings.append(
+                "OpenAI provider was requested, but OPENAI_API_KEY is not configured. Fell back to local rule-based NLP analyzer."
+            )
+            active = "nlp_local"
+    elif chosen == "gemini":
+        if settings.gemini_api_key:
+            active = "gemini"
+        else:
+            warnings.append(
+                "Gemini provider was requested, but GEMINI_API_KEY is not configured. Fell back to local rule-based NLP analyzer."
+            )
+            active = "nlp_local"
     elif chosen in {"nlp", "nlp_local", "local"}:
         active = "nlp_local"
     else:
         active = settings.detect_active_llm()
 
-    warnings: list[str] = []
     engine_used = active
     mode_label = "Rule-based NLP Engine (No LLM API Key)"
 
@@ -577,12 +667,11 @@ def analyze_transcript(
             raw_output = _call_openai(_build_llm_prompt(title, meeting_date, parsed["segments"]))
             mode_label = f"OpenAI LLM ({settings.openai_model}) + Rule Validation"
         except Exception as exc:
-            warnings.append(
-                f"OpenAI API call failed ({exc}). Fell back to local rule-based NLP analyzer."
-            )
+            friendly = _format_openai_error(exc)
+            warnings.append(f"{friendly} Fell back to local rule-based NLP analyzer.")
             raw_output = run_local_nlp_analysis(parsed, title, meeting_date)
             engine_used = "nlp_local"
-            mode_label = "Rule-based NLP Engine (LLM fallback)"
+            mode_label = "Rule-based NLP Engine (OpenAI fallback)"
     elif active == "gemini":
         try:
             raw_output = _call_gemini(_build_llm_prompt(title, meeting_date, parsed["segments"]))

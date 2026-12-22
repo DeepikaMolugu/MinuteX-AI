@@ -91,7 +91,7 @@ class UnresolvedUpdate(BaseModel):
 class AnalyzeTextRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=255)
     meeting_date: str = Field(..., min_length=4, max_length=50)
-    transcript: str = Field(..., min_length=20)
+    transcript: str = Field(..., min_length=20, max_length=200000)
     provider: Optional[str] = Field(default="auto")
     is_demo: bool = False
 
@@ -103,8 +103,8 @@ class EvaluationActionGT(BaseModel):
 
 
 class EvaluationRunRequest(BaseModel):
-    title: str = Field(default="Evaluation Run")
-    transcript: str = Field(..., min_length=20)
+    title: str = Field(default="Evaluation Run", max_length=255)
+    transcript: str = Field(..., min_length=20, max_length=200000)
     meeting_date: Optional[str] = None
     ground_truth_decisions: list[str] = Field(default_factory=list)
     ground_truth_action_items: list[EvaluationActionGT] = Field(default_factory=list)

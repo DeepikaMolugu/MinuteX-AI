@@ -1,19 +1,23 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
-
+from fastapi import APIRouter, Depends, HTTPException, Response
 from app.config import settings
+from app.database import check_db_health
 from app.services.sample_data import SAMPLE_TRANSCRIPTS
 
 router = APIRouter(prefix="/api", tags=["System"])
 
 
 @router.get("/health")
-def health():
+def health(response: Response):
+    db_ok = check_db_health()
+    if not db_ok:
+        response.status_code = 503
     return {
-        "status": "ok",
+        "status": "ok" if db_ok else "degraded",
         "service": "MinuteXAI Backend",
         "database": settings.db_dialect(),
+        "database_connected": db_ok,
     }
 
 
@@ -29,6 +33,7 @@ def system_status():
         "gemini_model": settings.gemini_model,
         "whisper": whisper,
         "database_dialect": settings.db_dialect(),
+        "require_auth": settings.require_auth,
         "max_upload_mb": settings.max_upload_mb,
         "demo_mode_available": True,
         "accuracy_guardrails": [

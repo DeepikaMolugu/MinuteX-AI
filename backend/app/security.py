@@ -5,7 +5,9 @@ import hashlib
 import hmac
 import json
 import secrets
+import threading
 import time
+from collections import deque
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, status
@@ -14,6 +16,38 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import User
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe in-memory sliding-window rate limiter keyed by (bucket, client_ip)."""
+
+    def __init__(self) -> None:
+        self._hits: dict[tuple[str, str], deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def check(self, bucket: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int]:
+        now = time.monotonic()
+        cutoff = now - window_sec
+        key = (bucket, client_ip)
+        with self._lock:
+            q = self._hits.get(key)
+            if q is None:
+                q = deque()
+                self._hits[key] = q
+            while q and q[0] <= cutoff:
+                q.popleft()
+            if len(q) >= limit:
+                retry_after = max(1, int(window_sec - (now - q[0])))
+                return False, retry_after
+            q.append(now)
+            return True, 0
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = SlidingWindowRateLimiter()
 
 
 def hash_password(password: str) -> str:
@@ -108,3 +142,42 @@ def get_current_user(user: Optional[User] = Depends(get_optional_user)) -> User:
             detail="Authentication required. Please sign in.",
         )
     return user
+
+
+def resolve_request_user(
+    authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """
+    Resolve caller identity with strict cross-user safety:
+    - If Authorization header is present, it MUST be a valid token (401 otherwise).
+    - If REQUIRE_AUTH=true, unauthenticated requests are rejected with 401.
+    - If REQUIRE_AUTH=false and no token is sent, returns None (guest demo workspace).
+    """
+    if authorization:
+        if not authorization.lower().startswith("bearer "):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid Authorization header format.",
+            )
+        token = authorization.split(" ", 1)[1].strip()
+        payload = decode_access_token(token)
+        if not payload:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired session token. Please sign in again.",
+            )
+        user = db.query(User).filter(User.id == payload.get("sub")).first()
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Account not found. Please sign in again.",
+            )
+        return user
+
+    if settings.require_auth:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Please sign in.",
+        )
+    return None

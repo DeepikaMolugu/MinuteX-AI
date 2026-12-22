@@ -169,7 +169,9 @@
   }
 
   async function downloadFile(path, filename) {
-    const res = await fetch(path);
+    const token = localStorage.getItem('meetmind_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetch(path, { headers });
     if (!res.ok) throw new Error(`Export failed (${res.status})`);
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -655,7 +657,7 @@
           fd.append('provider', state.analyzeDraft.provider);
           fd.append('file', state.selectedFile);
           setP(15, tab === 'audio' ? 'Uploading recording for Whisper transcription...' : 'Uploading transcript file...');
-          rep = await uploadWithProgress(tab === 'audio' ? '/api/meetings/analyze-audio' : '/api/meetings/analyze-file', fd, (p) => setP(Math.min(85, Math.max(15, p)), p >= 99 ? 'Analyzing conversation...' : 'Uploading...'));
+          rep = await uploadWithProgress(tab === 'audio' ? '/api/meetings/analyze-audio' : '/api/meetings/analyze-file', fd, (p) => setP(Math.min(85, Math.max(15, p)), p >= 99 ? (tab === 'audio' ? 'Transcribing audio locally with Whisper (may take 30–90s for long recordings)...' : 'Analyzing conversation...') : 'Uploading...'));
         }
         setP(100, 'Complete!');
         state.selectedFile = null;

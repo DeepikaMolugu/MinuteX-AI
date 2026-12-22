@@ -9,6 +9,7 @@ from dateutil import parser as date_parser
 OWNER_MISSING = "Owner not specified"
 DEADLINE_MISSING = "Deadline not specified"
 INTERPRETATION_LABEL = "Suggested interpretation – needs confirmation"
+SUGGESTED_TASK_LABEL = "Suggested task – needs confirmation"
 REFERENCE_MISSING = "Reference unavailable – needs review"
 
 STOPWORDS = {
@@ -72,10 +73,10 @@ def normalize_date_from_text(
         except ValueError:
             pass
 
-    if low in {"today", "eod", "end of day", "tonight", "by eod", "by end of day"}:
+    if low in {"today", "eod", "end of day", "tonight", "by eod", "by end of day", "eod today", "today eod"}:
         iso = anchor.strftime("%Y-%m-%d")
         return iso, iso
-    if low in {"tomorrow", "by tomorrow"}:
+    if low in {"tomorrow", "by tomorrow", "tomorrow morning", "tomorrow afternoon", "tomorrow evening", "tomorrow eod"}:
         dt = anchor + timedelta(days=1)
         return dt.strftime("%Y-%m-%d"), dt.strftime("%Y-%m-%d")
 
@@ -87,7 +88,7 @@ def normalize_date_from_text(
         dt = anchor + timedelta(days=days)
         return dt.strftime("%Y-%m-%d"), dt.strftime("%Y-%m-%d")
 
-    if "end of week" in low or low in {"eow", "by eow"}:
+    if "end of week" in low or low in {"eow", "by eow", "this week"}:
         days_ahead = (4 - anchor.weekday()) % 7  # Friday
         dt = anchor + timedelta(days=days_ahead)
         return dt.strftime("%Y-%m-%d"), dt.strftime("%Y-%m-%d")

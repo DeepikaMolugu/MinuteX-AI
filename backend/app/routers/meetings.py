@@ -22,7 +22,7 @@ from app.models import (
     User,
 )
 from app.schemas import AnalyzeTextRequest, RegenerateRequest
-from app.security import get_optional_user
+from app.security import resolve_request_user
 from app.services.analysis_engine import analyze_transcript
 from app.services.pdf_service import generate_actions_csv, generate_meeting_pdf
 from app.services.sample_data import SAMPLE_TRANSCRIPTS
@@ -270,11 +270,47 @@ def _persist_analysis_result(
     return meeting
 
 
+def _owner_filter(query, model, user: Optional[User]):
+    """Strictly isolate records by authenticated user_id (or unowned guest rows in dev demo mode)."""
+    if user is not None:
+        return query.filter(model.user_id == user.id)
+    return query.filter(model.user_id.is_(None))
+
+
+def get_owned_meeting(db: Session, meeting_id: int, user: Optional[User]) -> Meeting:
+    q = db.query(Meeting).filter(Meeting.id == meeting_id)
+    meeting = _owner_filter(q, Meeting, user).first()
+    if not meeting:
+        raise HTTPException(status_code=404, detail="Meeting report not found.")
+    return meeting
+
+
+def _sanitize_filename(name: Optional[str], fallback: str) -> str:
+    base = Path(name or fallback).name.strip()
+    return base or fallback
+
+
 @router.get("/dashboard")
-def get_dashboard(db: Session = Depends(get_db)):
-    meetings = db.query(Meeting).order_by(desc(Meeting.created_at)).all()
-    all_decisions = db.query(Decision).filter(Decision.status != "Rejected").all()
-    all_actions = db.query(ActionItem).filter(ActionItem.status != "Rejected").all()
+def get_dashboard(
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meetings = _owner_filter(db.query(Meeting), Meeting, user).order_by(desc(Meeting.created_at)).all()
+    meeting_ids = [m.id for m in meetings]
+    if meeting_ids:
+        all_decisions = (
+            db.query(Decision)
+            .filter(Decision.meeting_id.in_(meeting_ids), Decision.status != "Rejected")
+            .all()
+        )
+        all_actions = (
+            db.query(ActionItem)
+            .filter(ActionItem.meeting_id.in_(meeting_ids), ActionItem.status != "Rejected")
+            .all()
+        )
+    else:
+        all_decisions = []
+        all_actions = []
 
     pending_tasks = sum(1 for a in all_actions if a.status in {"Pending", "Confirmed", "Needs Review"})
     completed_tasks = sum(1 for a in all_actions if a.status == "Completed")
@@ -311,8 +347,9 @@ def get_dashboard(db: Session = Depends(get_db)):
 def list_meetings(
     search: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
-    q = db.query(Meeting)
+    q = _owner_filter(db.query(Meeting), Meeting, user)
     if search and search.strip():
         term = f"%{search.strip()}%"
         q = q.filter(
@@ -328,18 +365,22 @@ def list_meetings(
 
 
 @router.get("/meetings/{meeting_id}")
-def get_meeting(meeting_id: int, db: Session = Depends(get_db)):
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting report not found.")
+def get_meeting(
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meeting = get_owned_meeting(db, meeting_id, user)
     return serialize_meeting_detail(meeting)
 
 
 @router.delete("/meetings/{meeting_id}")
-def delete_meeting(meeting_id: int, db: Session = Depends(get_db)):
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting report not found.")
+def delete_meeting(
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meeting = get_owned_meeting(db, meeting_id, user)
     db.delete(meeting)
     db.commit()
     return {"deleted": True, "id": meeting_id}
@@ -349,7 +390,7 @@ def delete_meeting(meeting_id: int, db: Session = Depends(get_db)):
 def analyze_text_meeting(
     payload: AnalyzeTextRequest,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
     try:
         result = analyze_transcript(
@@ -380,9 +421,9 @@ async def analyze_transcript_file(
     provider: str = Form("auto"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
-    filename = file.filename or "transcript.txt"
+    filename = _sanitize_filename(file.filename, "transcript.txt")
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_TRANSCRIPT_EXTS:
         raise HTTPException(
@@ -442,9 +483,9 @@ async def analyze_audio_meeting(
     provider: str = Form("auto"),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
-    filename = file.filename or "recording.mp3"
+    filename = _sanitize_filename(file.filename, "recording.mp3")
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_AUDIO_EXTS:
         raise HTTPException(
@@ -506,7 +547,7 @@ async def analyze_audio_meeting(
 def create_demo_meeting(
     sample_id: str = Query(default="q4-product-launch"),
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
     sample = next((s for s in SAMPLE_TRANSCRIPTS if s["id"] == sample_id), SAMPLE_TRANSCRIPTS[0])
     result = analyze_transcript(
@@ -533,15 +574,14 @@ def regenerate_meeting_report(
     meeting_id: int,
     payload: RegenerateRequest,
     db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
     """
     Regenerate structured report summaries and highlights directly from the
     HUMAN-REVIEWED decisions, action items, and unresolved points.
     Never overwrites human edits or promotes suggestions to confirmed.
     """
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting report not found.")
+    meeting = get_owned_meeting(db, meeting_id, user)
 
     active_decisions = [d for d in meeting.decisions if d.status != "Rejected"]
     confirmed_d = [d for d in active_decisions if d.status == "Confirmed"]
@@ -594,10 +634,12 @@ def regenerate_meeting_report(
 
 
 @router.get("/meetings/{meeting_id}/export/pdf")
-def export_meeting_pdf(meeting_id: int, db: Session = Depends(get_db)):
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting report not found.")
+def export_meeting_pdf(
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meeting = get_owned_meeting(db, meeting_id, user)
     data = serialize_meeting_detail(meeting)
     pdf_bytes = generate_meeting_pdf(data)
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in meeting.title)[:50] or "meeting"
@@ -609,10 +651,12 @@ def export_meeting_pdf(meeting_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/meetings/{meeting_id}/export/csv")
-def export_meeting_csv(meeting_id: int, db: Session = Depends(get_db)):
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting report not found.")
+def export_meeting_csv(
+    meeting_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meeting = get_owned_meeting(db, meeting_id, user)
     rows = [serialize_action(a, meeting.title, meeting.meeting_date) for a in meeting.action_items]
     csv_text = generate_actions_csv(rows)
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in meeting.title)[:50] or "meeting"

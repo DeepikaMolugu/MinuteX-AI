@@ -8,12 +8,15 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import ActionItem, Decision, Meeting, UnresolvedPoint
+from app.models import ActionItem, Decision, Meeting, UnresolvedPoint, User
 from app.routers.meetings import (
+    _owner_filter,
+    get_owned_meeting,
     serialize_action,
     serialize_decision,
     serialize_unresolved,
 )
+from app.security import resolve_request_user
 from app.schemas import (
     ActionItemCreate,
     ActionItemUpdate,
@@ -34,10 +37,13 @@ router = APIRouter(prefix="/api", tags=["Review & Action Items"])
 
 # --- Decisions ---
 @router.post("/meetings/{meeting_id}/decisions", status_code=status.HTTP_201_CREATED)
-def add_decision(meeting_id: int, payload: DecisionCreate, db: Session = Depends(get_db)):
-    meeting = db.query(Meeting).filter(Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting not found.")
+def add_decision(
+    meeting_id: int,
+    payload: DecisionCreate,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    meeting = get_owned_meeting(db, meeting_id, user)
     classification = payload.classification if payload.classification in {"explicit", "interpretation"} else "explicit"
     d = Decision(
         meeting_id=meeting_id,
@@ -60,8 +66,14 @@ def add_decision(meeting_id: int, payload: DecisionCreate, db: Session = Depends
 
 
 @router.patch("/decisions/{decision_id}")
-def update_decision(decision_id: int, payload: DecisionUpdate, db: Session = Depends(get_db)):
-    d = db.query(Decision).filter(Decision.id == decision_id).first()
+def update_decision(
+    decision_id: int,
+    payload: DecisionUpdate,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = db.query(Decision).join(Meeting, Decision.meeting_id == Meeting.id).filter(Decision.id == decision_id)
+    d = _owner_filter(q, Meeting, user).first()
     if not d:
         raise HTTPException(status_code=404, detail="Decision not found.")
     if payload.description is not None:
@@ -83,8 +95,13 @@ def update_decision(decision_id: int, payload: DecisionUpdate, db: Session = Dep
 
 
 @router.delete("/decisions/{decision_id}")
-def delete_decision(decision_id: int, db: Session = Depends(get_db)):
-    d = db.query(Decision).filter(Decision.id == decision_id).first()
+def delete_decision(
+    decision_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = db.query(Decision).join(Meeting, Decision.meeting_id == Meeting.id).filter(Decision.id == decision_id)
+    d = _owner_filter(q, Meeting, user).first()
     if not d:
         raise HTTPException(status_code=404, detail="Decision not found.")
     db.delete(d)
@@ -102,8 +119,9 @@ def list_action_items(
     meeting_id: Optional[int] = Query(default=None),
     sort_by: str = Query(default="deadline_asc"),
     db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
 ):
-    q = db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id)
+    q = _owner_filter(db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id), Meeting, user)
     if meeting_id is not None:
         q = q.filter(ActionItem.meeting_id == meeting_id)
     if owner and owner.strip() and owner != "All":
@@ -133,13 +151,18 @@ def list_action_items(
     else:
         serialized.sort(key=lambda x: x["created_at"] or "", reverse=True)
 
-    owners = sorted({a.owner for a in db.query(ActionItem).all() if a.owner})
+    owners_q = _owner_filter(db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id), Meeting, user)
+    owners = sorted({a.owner for a in owners_q.all() if a.owner})
     return {"items": serialized, "owners": owners}
 
 
 @router.get("/action-items/export/csv")
-def export_all_actions_csv(db: Session = Depends(get_db)):
-    items = db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id).all()
+def export_all_actions_csv(
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = _owner_filter(db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id), Meeting, user)
+    items = q.all()
     rows = [serialize_action(a, a.meeting.title, a.meeting.meeting_date) for a in items]
     return Response(
         content=generate_actions_csv(rows),
@@ -149,14 +172,16 @@ def export_all_actions_csv(db: Session = Depends(get_db)):
 
 
 @router.post("/action-items", status_code=status.HTTP_201_CREATED)
-def create_action_item(payload: ActionItemCreate, db: Session = Depends(get_db)):
+def create_action_item(
+    payload: ActionItemCreate,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
     meeting = None
     if payload.meeting_id is not None:
-        meeting = db.query(Meeting).filter(Meeting.id == payload.meeting_id).first()
-        if not meeting:
-            raise HTTPException(status_code=404, detail="Meeting not found.")
+        meeting = get_owned_meeting(db, payload.meeting_id, user)
     else:
-        meeting = db.query(Meeting).order_by(Meeting.created_at.desc()).first()
+        meeting = _owner_filter(db.query(Meeting), Meeting, user).order_by(Meeting.created_at.desc()).first()
         if not meeting:
             raise HTTPException(
                 status_code=400,
@@ -195,8 +220,14 @@ def create_action_item(payload: ActionItemCreate, db: Session = Depends(get_db))
 
 
 @router.patch("/action-items/{item_id}")
-def update_action_item(item_id: int, payload: ActionItemUpdate, db: Session = Depends(get_db)):
-    item = db.query(ActionItem).filter(ActionItem.id == item_id).first()
+def update_action_item(
+    item_id: int,
+    payload: ActionItemUpdate,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id).filter(ActionItem.id == item_id)
+    item = _owner_filter(q, Meeting, user).first()
     if not item:
         raise HTTPException(status_code=404, detail="Action item not found.")
 
@@ -229,8 +260,13 @@ def update_action_item(item_id: int, payload: ActionItemUpdate, db: Session = De
 
 
 @router.delete("/action-items/{item_id}")
-def delete_action_item(item_id: int, db: Session = Depends(get_db)):
-    item = db.query(ActionItem).filter(ActionItem.id == item_id).first()
+def delete_action_item(
+    item_id: int,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = db.query(ActionItem).join(Meeting, ActionItem.meeting_id == Meeting.id).filter(ActionItem.id == item_id)
+    item = _owner_filter(q, Meeting, user).first()
     if not item:
         raise HTTPException(status_code=404, detail="Action item not found.")
     db.delete(item)
@@ -240,8 +276,14 @@ def delete_action_item(item_id: int, db: Session = Depends(get_db)):
 
 # --- Unresolved Points ---
 @router.patch("/unresolved/{point_id}")
-def update_unresolved_point(point_id: int, payload: UnresolvedUpdate, db: Session = Depends(get_db)):
-    u = db.query(UnresolvedPoint).filter(UnresolvedPoint.id == point_id).first()
+def update_unresolved_point(
+    point_id: int,
+    payload: UnresolvedUpdate,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(resolve_request_user),
+):
+    q = db.query(UnresolvedPoint).join(Meeting, UnresolvedPoint.meeting_id == Meeting.id).filter(UnresolvedPoint.id == point_id)
+    u = _owner_filter(q, Meeting, user).first()
     if not u:
         raise HTTPException(status_code=404, detail="Unresolved point not found.")
     if payload.description is not None:
