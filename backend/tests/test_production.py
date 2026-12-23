@@ -105,13 +105,24 @@ def test_whisper_pipeline_passes_transcription_into_analysis(client):
     settings.openai_api_key = "sk-test-dummy-not-real"
     settings.ai_provider = "nlp_local"  # exercise real Whisper -> local NLP pipeline
     settings.whisper_mode = "openai_api"
+    import io
+    import wave
+
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x00\x00" * 16000)  # 1s valid silent WAV
+    valid_wav_bytes = wav_buf.getvalue()
+
     try:
         with patch("openai.OpenAI") as mock_openai_cls:
             mock_openai_cls.return_value.audio.transcriptions.create.return_value = fake_whisper_obj
             r = client.post(
                 "/api/meetings/analyze-audio",
                 data={"title": "Audio Pipeline Test", "meeting_date": "2026-12-22", "provider": "nlp_local"},
-                files={"file": ("sync.mp3", b"ID3fakeaudiobytes", "audio/mpeg")},
+                files={"file": ("sync.wav", valid_wav_bytes, "audio/wav")},
             )
         assert r.status_code == 201
         mtg = r.json()
